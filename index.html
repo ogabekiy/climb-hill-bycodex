@@ -1,0 +1,2055 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Summit Rush</title>
+  <style>
+    :root {
+      --glass: rgba(255,255,255,.16);
+      --glass-strong: rgba(255,255,255,.26);
+      --stroke: rgba(255,255,255,.32);
+      --text: #f8fbff;
+      --muted: rgba(248,251,255,.72);
+      --gold: #ffd25a;
+      --danger: #ff5f6d;
+      --good: #52e0a4;
+      --ink: #142033;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html,
+    body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #7fc6ff;
+      color: var(--text);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      cursor: default;
+      touch-action: none;
+    }
+
+    .hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    }
+
+    .topbar {
+      display: grid;
+      grid-template-columns: minmax(180px, 300px) 1fr auto;
+      gap: 12px;
+      align-items: start;
+    }
+
+    .panel,
+    .metric,
+    .floating-card {
+      border: 1px solid var(--stroke);
+      background: linear-gradient(145deg, rgba(255,255,255,.24), rgba(255,255,255,.11));
+      box-shadow: 0 18px 46px rgba(19, 38, 67, .22), inset 0 1px 0 rgba(255,255,255,.25);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-radius: 8px;
+    }
+
+    .fuel-wrap {
+      padding: 10px;
+    }
+
+    .fuel-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-size: 12px;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      font-weight: 800;
+    }
+
+    .fuel-track {
+      height: 16px;
+      border-radius: 999px;
+      background: rgba(19, 32, 51, .26);
+      overflow: hidden;
+      border: 1px solid rgba(255,255,255,.22);
+    }
+
+    .fuel-fill {
+      width: 100%;
+      height: 100%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, #ff6b6b, #ffd25a 40%, #51e6a8);
+      box-shadow: 0 0 22px rgba(82,224,164,.48);
+      transform-origin: left center;
+      transition: width .16s ease, filter .16s ease;
+    }
+
+    .metrics {
+      justify-self: center;
+      display: grid;
+      grid-auto-flow: column;
+      grid-auto-columns: minmax(92px, auto);
+      gap: 8px;
+    }
+
+    .metric {
+      min-height: 58px;
+      padding: 8px 12px;
+      text-align: center;
+    }
+
+    .metric .label {
+      display: block;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .metric .value {
+      display: block;
+      margin-top: 2px;
+      font-size: 22px;
+      line-height: 1.15;
+      font-weight: 900;
+      text-shadow: 0 2px 10px rgba(14, 28, 47, .2);
+      white-space: nowrap;
+    }
+
+    .actions {
+      pointer-events: auto;
+      display: flex;
+      gap: 8px;
+    }
+
+    button {
+      appearance: none;
+      border: 1px solid var(--stroke);
+      border-radius: 8px;
+      min-height: 42px;
+      padding: 0 14px;
+      color: var(--text);
+      background: linear-gradient(145deg, rgba(255,255,255,.26), rgba(255,255,255,.13));
+      box-shadow: 0 10px 28px rgba(19, 38, 67, .2), inset 0 1px 0 rgba(255,255,255,.25);
+      font: inherit;
+      font-weight: 900;
+      cursor: pointer;
+      transition: transform .12s ease, background .12s ease, opacity .12s ease;
+    }
+
+    button:hover { background: linear-gradient(145deg, rgba(255,255,255,.34), rgba(255,255,255,.17)); }
+    button:active { transform: translateY(1px) scale(.98); }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+
+    .ghost {
+      background: rgba(20, 32, 51, .18);
+    }
+
+    .touch-controls {
+      position: fixed;
+      left: max(14px, env(safe-area-inset-left));
+      right: max(14px, env(safe-area-inset-right));
+      bottom: max(16px, env(safe-area-inset-bottom));
+      display: none;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+
+    .pedal {
+      pointer-events: auto;
+      width: min(34vw, 150px);
+      height: 74px;
+      border-radius: 8px;
+      font-size: 16px;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      touch-action: none;
+    }
+
+    .pedal.active {
+      transform: translateY(2px) scale(.98);
+      background: linear-gradient(145deg, rgba(255,255,255,.42), rgba(255,255,255,.2));
+    }
+
+    .center-overlay {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 18px;
+      pointer-events: none;
+      opacity: 0;
+      transform: scale(1.03);
+      transition: opacity .22s ease, transform .22s ease;
+    }
+
+    .center-overlay.show {
+      opacity: 1;
+      transform: scale(1);
+      pointer-events: auto;
+    }
+
+    .modal {
+      width: min(520px, 100%);
+      max-height: calc(100vh - 32px);
+      overflow: auto;
+      padding: 22px;
+      color: var(--text);
+      text-align: center;
+    }
+
+    .modal h1,
+    .modal h2 {
+      margin: 0 0 8px;
+      font-size: clamp(30px, 7vw, 54px);
+      line-height: .95;
+      letter-spacing: 0;
+      text-shadow: 0 12px 30px rgba(14, 28, 47, .22);
+    }
+
+    .modal h2 {
+      font-size: clamp(26px, 5vw, 38px);
+    }
+
+    .modal p {
+      margin: 0 0 16px;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin: 16px 0;
+    }
+
+    .summary div {
+      padding: 10px;
+      border-radius: 8px;
+      background: rgba(20, 32, 51, .2);
+      border: 1px solid rgba(255,255,255,.16);
+    }
+
+    .summary b {
+      display: block;
+      font-size: 20px;
+    }
+
+    .summary span {
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .shop-grid {
+      display: grid;
+      gap: 10px;
+      margin: 16px 0;
+      text-align: left;
+    }
+
+    .color-row {
+      display: grid;
+      gap: 10px;
+      margin: 12px 0 16px;
+      text-align: left;
+    }
+
+    .choice-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .vehicle-choice {
+      min-height: 56px;
+      padding: 8px 10px;
+      text-align: left;
+      background: rgba(20, 32, 51, .2);
+    }
+
+    .vehicle-choice strong,
+    .color-row strong {
+      display: block;
+      font-size: 14px;
+    }
+
+    .vehicle-choice span,
+    .color-row span {
+      display: block;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 800;
+      line-height: 1.2;
+    }
+
+    .vehicle-choice.selected {
+      border-color: #fff;
+      background: linear-gradient(145deg, rgba(255,255,255,.34), rgba(255,255,255,.16));
+    }
+
+    .color-swatches {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 8px;
+    }
+
+    .swatch {
+      min-height: 38px;
+      padding: 0;
+      border-radius: 8px;
+      border: 2px solid rgba(255,255,255,.34);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 10px 22px rgba(19, 38, 67, .16);
+    }
+
+    .swatch.selected {
+      border-color: #fff;
+      box-shadow: 0 0 0 3px rgba(255,255,255,.24), 0 12px 28px rgba(19, 38, 67, .22);
+    }
+
+    .upgrade {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+      align-items: center;
+      padding: 12px;
+      border-radius: 8px;
+      background: rgba(20, 32, 51, .2);
+      border: 1px solid rgba(255,255,255,.16);
+    }
+
+    .upgrade strong {
+      display: block;
+      font-size: 15px;
+    }
+
+    .upgrade span {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .toast-stack {
+      position: fixed;
+      top: 92px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: grid;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .toast {
+      padding: 8px 12px;
+      border-radius: 8px;
+      background: rgba(20, 32, 51, .52);
+      border: 1px solid rgba(255,255,255,.2);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      font-size: 13px;
+      font-weight: 900;
+      animation: toast 1.4s ease forwards;
+    }
+
+    @keyframes toast {
+      0% { opacity: 0; transform: translateY(10px); }
+      15%, 70% { opacity: 1; transform: translateY(0); }
+      100% { opacity: 0; transform: translateY(-12px); }
+    }
+
+    @media (max-width: 760px), (hover: none) and (pointer: coarse) {
+      .topbar {
+        grid-template-columns: 1fr auto;
+      }
+      .metrics {
+        grid-column: 1 / -1;
+        grid-row: 2;
+        justify-self: stretch;
+        grid-auto-flow: initial;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+      .metric {
+        min-width: 0;
+        padding: 8px;
+      }
+      .metric .value {
+        font-size: 18px;
+      }
+      .actions {
+        grid-column: 2;
+        grid-row: 1;
+      }
+      .touch-controls {
+        display: flex;
+      }
+      .summary {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <div class="hud">
+    <div class="topbar">
+      <div class="panel fuel-wrap">
+        <div class="fuel-head"><span>Fuel</span><span id="fuelText">100%</span></div>
+        <div class="fuel-track"><div id="fuelFill" class="fuel-fill"></div></div>
+      </div>
+
+      <div class="metrics">
+        <div class="metric"><span class="label">Distance</span><span id="distanceText" class="value">0 m</span></div>
+        <div class="metric"><span class="label">Speed</span><span id="speedText" class="value">0 km/h</span></div>
+        <div class="metric"><span class="label">Coins</span><span id="coinText" class="value">0</span></div>
+      </div>
+
+      <div class="actions">
+        <button id="pauseBtn" type="button" title="Pause">Pause</button>
+        <button id="shopBtn" type="button" title="Upgrades">Shop</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="touch-controls">
+    <button id="brakeTouch" class="pedal ghost" type="button">Brake</button>
+    <button id="gasTouch" class="pedal" type="button">Gas</button>
+  </div>
+
+  <div id="gameOver" class="center-overlay">
+    <div class="modal panel">
+      <h1>Run Over</h1>
+      <p id="gameOverReason">The climb got the better of you.</p>
+      <div class="summary">
+        <div><b id="finalDistance">0 m</b><span>Distance</span></div>
+        <div><b id="finalCoins">0</b><span>Coins</span></div>
+        <div><b id="bestDistance">0 m</b><span>Best</span></div>
+      </div>
+      <div class="modal-actions">
+        <button id="restartBtn" type="button">Restart</button>
+        <button id="overShopBtn" type="button" class="ghost">Open Shop</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="pauseOverlay" class="center-overlay">
+    <div class="modal panel">
+      <h2>Paused</h2>
+      <p>Take a breath, tune the car, then send it.</p>
+      <div class="modal-actions">
+        <button id="resumeBtn" type="button">Resume</button>
+        <button id="pauseShopBtn" type="button" class="ghost">Open Shop</button>
+        <button id="pauseRestartBtn" type="button" class="ghost">Restart</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="shopOverlay" class="center-overlay">
+    <div class="modal panel">
+      <h2>Garage</h2>
+      <p>Wallet: <strong id="walletText">0</strong> coins</p>
+      <div id="shopGrid" class="shop-grid"></div>
+      <div class="modal-actions">
+        <button id="closeShopBtn" type="button">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastStack" class="toast-stack"></div>
+
+  <script>
+    'use strict';
+
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+
+    const TAU = Math.PI * 2;
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const smoothstep = t => t * t * (3 - 2 * t);
+    const hypot = Math.hypot;
+
+    function safeParse(key, fallback) {
+      try {
+        const value = localStorage.getItem(key);
+        return value ? JSON.parse(value) : fallback;
+      } catch {
+        return fallback;
+      }
+    }
+
+    function safeSet(key, value) {
+      try {
+        localStorage.setItem(key, JSON.stringify(value));
+      } catch {
+        /* Storage can fail in private browser contexts. */
+      }
+    }
+
+    function hash(n) {
+      const s = Math.sin(n * 127.1 + 311.7) * 43758.5453123;
+      return s - Math.floor(s);
+    }
+
+    function noise1(x) {
+      const i = Math.floor(x);
+      const f = x - i;
+      return lerp(hash(i), hash(i + 1), smoothstep(f));
+    }
+
+    function rotatePoint(x, y, a) {
+      const c = Math.cos(a);
+      const s = Math.sin(a);
+      return { x: x * c - y * s, y: x * s + y * c };
+    }
+
+    class AudioSystem {
+      constructor() {
+        this.ctx = null;
+        this.master = null;
+        this.engineOsc = null;
+        this.engineGain = null;
+        this.filter = null;
+        this.ready = false;
+      }
+
+      unlock() {
+        if (this.ready) return;
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        this.ctx = new AC();
+        this.master = this.ctx.createGain();
+        this.master.gain.value = 0.45;
+        this.master.connect(this.ctx.destination);
+
+        this.engineOsc = this.ctx.createOscillator();
+        this.engineOsc.type = 'sawtooth';
+        this.filter = this.ctx.createBiquadFilter();
+        this.filter.type = 'lowpass';
+        this.filter.frequency.value = 190;
+        this.engineGain = this.ctx.createGain();
+        this.engineGain.gain.value = 0;
+        this.engineOsc.connect(this.filter);
+        this.filter.connect(this.engineGain);
+        this.engineGain.connect(this.master);
+        this.engineOsc.start();
+        this.ready = true;
+      }
+
+      updateEngine(power, speed, active) {
+        if (!this.ready) return;
+        const now = this.ctx.currentTime;
+        const load = active ? clamp(Math.abs(power), 0, 1) : 0;
+        const freq = 58 + load * 64 + clamp(speed, 0, 820) * 0.15;
+        this.engineOsc.frequency.setTargetAtTime(freq, now, 0.04);
+        this.filter.frequency.setTargetAtTime(180 + load * 520 + speed * 0.18, now, 0.06);
+        this.engineGain.gain.setTargetAtTime(active ? 0.018 + load * 0.052 : 0.0001, now, 0.08);
+      }
+
+      tone(freq, dur, type, gain, bend) {
+        if (!this.ready) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = type || 'sine';
+        osc.frequency.value = freq;
+        if (bend) osc.frequency.exponentialRampToValueAtTime(Math.max(20, freq * bend), now + dur);
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.exponentialRampToValueAtTime(gain, now + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        osc.connect(g);
+        g.connect(this.master);
+        osc.start(now);
+        osc.stop(now + dur + 0.03);
+      }
+
+      noise(dur, gain, lowpass) {
+        if (!this.ready) return;
+        const rate = this.ctx.sampleRate;
+        const buffer = this.ctx.createBuffer(1, Math.max(1, Math.floor(rate * dur)), rate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
+        const src = this.ctx.createBufferSource();
+        const filter = this.ctx.createBiquadFilter();
+        const g = this.ctx.createGain();
+        filter.type = 'lowpass';
+        filter.frequency.value = lowpass || 800;
+        g.gain.value = gain;
+        src.connect(filter);
+        filter.connect(g);
+        g.connect(this.master);
+        src.start();
+      }
+
+      coin() {
+        this.tone(860, .11, 'triangle', .085, 1.45);
+        setTimeout(() => this.tone(1280, .12, 'triangle', .06, 1.18), 55);
+      }
+
+      fuel() {
+        this.tone(320, .18, 'sine', .08, 1.8);
+        setTimeout(() => this.tone(520, .18, 'sine', .06, 1.45), 80);
+      }
+
+      click() {
+        this.tone(420, .06, 'square', .035, .7);
+      }
+
+      crash() {
+        this.noise(.36, .22, 420);
+        this.tone(70, .28, 'sawtooth', .13, .45);
+      }
+
+      land(intensity) {
+        this.noise(.11 + intensity * .08, .05 + intensity * .09, 700);
+      }
+    }
+
+    class Terrain {
+      constructor() {
+        this.baseY = 520;
+      }
+
+      heightAt(x) {
+        const low = Math.sin(x * .00165) * 76;
+        const mid = Math.sin(x * .0047 + 1.9) * 38;
+        const small = Math.sin(x * .0105 + 5.1) * 14;
+        const rolling = (noise1(x / 620) - .5) * 64;
+        const steepGate = Math.pow(noise1(x / 980 + 17), 3);
+        const steep = Math.sin(x * .013 + noise1(x / 400) * 4) * 26 * steepGate;
+        return this.baseY + low + mid + small + rolling + steep;
+      }
+
+      slopeAt(x) {
+        return (this.heightAt(x + 5) - this.heightAt(x - 5)) / 10;
+      }
+
+      normalAt(x) {
+        const s = this.slopeAt(x);
+        const len = Math.hypot(s, 1) || 1;
+        return { x: -s / len, y: -1 / len };
+      }
+
+      tangentAt(x) {
+        const s = this.slopeAt(x);
+        const len = Math.hypot(1, s) || 1;
+        return { x: 1 / len, y: s / len };
+      }
+    }
+
+    class ParticlePool {
+      constructor(limit) {
+        this.items = [];
+        this.limit = limit || 360;
+      }
+
+      emit(x, y, opts) {
+        const p = this.items.length < this.limit ? {} : this.items.shift();
+        p.x = x;
+        p.y = y;
+        p.vx = opts.vx || 0;
+        p.vy = opts.vy || 0;
+        p.life = opts.life || .7;
+        p.maxLife = p.life;
+        p.size = opts.size || 5;
+        p.growth = opts.growth || 0;
+        p.color = opts.color || 'rgba(255,255,255,.8)';
+        p.gravity = opts.gravity || 0;
+        p.spin = opts.spin || 0;
+        p.angle = opts.angle || 0;
+        p.type = opts.type || 'circle';
+        if (this.items.indexOf(p) === -1) this.items.push(p);
+      }
+
+      burst(x, y, count, color, power) {
+        for (let i = 0; i < count; i++) {
+          const a = Math.random() * TAU;
+          const s = Math.random() * power;
+          this.emit(x, y, {
+            vx: Math.cos(a) * s,
+            vy: Math.sin(a) * s - Math.random() * 90,
+            life: .35 + Math.random() * .65,
+            size: 2 + Math.random() * 5,
+            gravity: 220,
+            color
+          });
+        }
+      }
+
+      update(dt) {
+        for (let i = this.items.length - 1; i >= 0; i--) {
+          const p = this.items[i];
+          p.life -= dt;
+          if (p.life <= 0) {
+            this.items.splice(i, 1);
+            continue;
+          }
+          p.vy += p.gravity * dt;
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.size += p.growth * dt;
+          p.angle += p.spin * dt;
+        }
+      }
+
+      draw(ctx) {
+        for (const p of this.items) {
+          const t = clamp(p.life / p.maxLife, 0, 1);
+          ctx.save();
+          ctx.globalAlpha = t;
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.angle);
+          ctx.fillStyle = p.color;
+          if (p.type === 'rect') {
+            ctx.fillRect(-p.size * .5, -p.size * .5, p.size, p.size);
+          } else {
+            ctx.beginPath();
+            ctx.arc(0, 0, Math.max(.5, p.size), 0, TAU);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+      }
+    }
+
+    class PickupManager {
+      constructor(terrain, particles, audio) {
+        this.terrain = terrain;
+        this.particles = particles;
+        this.audio = audio;
+        this.coins = [];
+        this.fuels = [];
+        this.generatedCoin = -1;
+        this.generatedFuel = -1;
+      }
+
+      reset() {
+        this.coins.length = 0;
+        this.fuels.length = 0;
+        this.generatedCoin = -1;
+        this.generatedFuel = -1;
+      }
+
+      generateAhead(toX) {
+        const coinStep = 120;
+        const fuelStep = 1350;
+        const coinTarget = Math.floor((toX + 900) / coinStep);
+        for (let i = this.generatedCoin + 1; i <= coinTarget; i++) {
+          if (i < 4) continue;
+          const x = i * coinStep + (hash(i + 8) - .5) * 32;
+          if (hash(i * 3.7) < .18) continue;
+          const slope = Math.abs(this.terrain.slopeAt(x));
+          const arc = (i % 7 === 0 ? 48 : 0) + hash(i * 2.1) * 26;
+          this.coins.push({
+            x,
+            y: this.terrain.heightAt(x) - 54 - arc - slope * 16,
+            r: 16,
+            collected: false,
+            pulse: hash(i) * TAU
+          });
+        }
+        this.generatedCoin = Math.max(this.generatedCoin, coinTarget);
+
+        const fuelTarget = Math.floor((toX + 1400) / fuelStep);
+        for (let i = this.generatedFuel + 1; i <= fuelTarget; i++) {
+          if (i < 1) continue;
+          const x = i * fuelStep + (hash(i + 91) - .5) * 260;
+          this.fuels.push({
+            x,
+            y: this.terrain.heightAt(x) - 70,
+            r: 22,
+            collected: false,
+            bob: hash(i + 19) * TAU
+          });
+        }
+        this.generatedFuel = Math.max(this.generatedFuel, fuelTarget);
+
+        this.coins = this.coins.filter(c => !c.collected && c.x > toX - 1000);
+        this.fuels = this.fuels.filter(f => !f.collected && f.x > toX - 1600);
+      }
+
+      update(dt, car, game) {
+        const px = car.x;
+        const py = car.y;
+        for (const c of this.coins) {
+          c.pulse += dt * 6;
+          if (!c.collected && hypot(c.x - px, c.y - py) < 62) {
+            c.collected = true;
+            game.addCoins(1, c.x, c.y);
+            this.audio.coin();
+            this.particles.burst(c.x, c.y, 14, 'rgba(255,214,91,.95)', 120);
+          }
+        }
+        for (const f of this.fuels) {
+          f.bob += dt * 4;
+          if (!f.collected && hypot(f.x - px, f.y - py) < 70) {
+            f.collected = true;
+            game.fuel = Math.min(game.maxFuel, game.fuel + game.maxFuel * .55);
+            game.floatText('+ Fuel', f.x, f.y - 22, '#7affbd');
+            this.audio.fuel();
+            this.particles.burst(f.x, f.y, 22, 'rgba(99,245,171,.95)', 140);
+          }
+        }
+      }
+
+      draw(ctx, time) {
+        for (const c of this.coins) {
+          if (c.collected) continue;
+          const wobble = Math.sin(c.pulse) * .18;
+          const scaleX = .35 + Math.abs(Math.sin(time * 4 + c.pulse)) * .65;
+          ctx.save();
+          ctx.translate(c.x, c.y + Math.sin(c.pulse * .75) * 4);
+          ctx.scale(scaleX, 1 + wobble);
+          const grd = ctx.createRadialGradient(-5, -7, 2, 0, 0, c.r);
+          grd.addColorStop(0, '#fff6b3');
+          grd.addColorStop(.45, '#ffd45b');
+          grd.addColorStop(1, '#f29b25');
+          ctx.fillStyle = grd;
+          ctx.strokeStyle = 'rgba(145,84,15,.55)';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(0, 0, c.r, 0, TAU);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = 'rgba(255,255,255,.55)';
+          ctx.fillRect(-3, -10, 5, 20);
+          ctx.restore();
+        }
+
+        for (const f of this.fuels) {
+          if (f.collected) continue;
+          const y = f.y + Math.sin(f.bob) * 5;
+          ctx.save();
+          ctx.translate(f.x, y);
+          ctx.rotate(Math.sin(f.bob * .6) * .08);
+          ctx.fillStyle = '#ff5f6d';
+          ctx.strokeStyle = '#fff0f0';
+          ctx.lineWidth = 3;
+          roundRect(ctx, -15, -21, 30, 40, 6);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#ffe36b';
+          ctx.fillRect(-8, -5, 16, 11);
+          ctx.fillStyle = '#fff';
+          ctx.fillRect(-5, -26, 12, 7);
+          ctx.restore();
+        }
+      }
+    }
+
+    class Vehicle {
+      constructor(terrain, particles, audio) {
+        this.terrain = terrain;
+        this.particles = particles;
+        this.audio = audio;
+        this.paint = { top: '#ff7a5a', mid: '#e83c55', bottom: '#a8284f' };
+        this.type = null;
+        this.wheels = [
+          { angle: 0, contact: false, compression: 0, x: 0, y: 0, force: 0 },
+          { angle: 0, contact: false, compression: 0, x: 0, y: 0, force: 0 }
+        ];
+        this.setType({
+          id: 'buggy',
+          wheelRadius: 23,
+          mass: 125,
+          inertia: 260000,
+          wheelLocal: [{ x: -48, y: 25 }, { x: 50, y: 25 }],
+          spawnOffset: 98,
+          rest: 46,
+          minLen: 20,
+          maxLen: 86,
+          engine: 1,
+          grip: 1,
+          suspension: 1,
+          damping: 1,
+          aero: 0,
+          straighten: 1,
+          bodyChecks: [{ x: -58, y: 26 }, { x: -20, y: 40 }, { x: 20, y: 42 }, { x: 62, y: 28 }],
+          head: { x: 4, y: -10, angle: 2.75 }
+        });
+        this.reset();
+      }
+
+      reset() {
+        this.x = 110;
+        this.y = this.terrain.heightAt(this.x) - this.type.spawnOffset;
+        this.vx = 0;
+        this.vy = 0;
+        this.angle = -0.04;
+        this.angularVel = 0;
+        this.grounded = false;
+        this.lastGrounded = true;
+        this.wasGrounded = true;
+        this.airTime = 0;
+        this.airAngleStart = 0;
+        this.lastImpact = 0;
+        this.landingEvent = null;
+        this.throttleCharge = 0;
+        this.dead = false;
+      }
+
+      setPaint(paint) {
+        this.paint = paint;
+      }
+
+      setType(type) {
+        this.type = type;
+        this.wheelRadius = type.wheelRadius;
+        this.mass = type.mass;
+        this.inertia = type.inertia;
+        this.wheelLocal = type.wheelLocal.map(p => ({ x: p.x, y: p.y }));
+      }
+
+      getPoint(local) {
+        const p = rotatePoint(local.x, local.y, this.angle);
+        return { x: this.x + p.x, y: this.y + p.y };
+      }
+
+      velocityAt(wx, wy) {
+        const rx = wx - this.x;
+        const ry = wy - this.y;
+        return {
+          x: this.vx - this.angularVel * ry,
+          y: this.vy + this.angularVel * rx
+        };
+      }
+
+      applyForce(fx, fy, wx, wy, scale) {
+        this.vx += fx / this.mass * scale;
+        this.vy += fy / this.mass * scale;
+        const rx = wx - this.x;
+        const ry = wy - this.y;
+        this.angularVel += (rx * fy - ry * fx) / this.inertia * scale;
+      }
+
+      solveWheelContact(attach, down, rest, minLen, maxLen) {
+        let len = rest;
+        let contact = false;
+
+        if (down.y > .25) {
+          let groundY = this.terrain.heightAt(attach.x + down.x * rest);
+          let rawLen = (groundY - this.wheelRadius - attach.y) / down.y;
+          let wheelX = attach.x + down.x * rawLen;
+
+          groundY = this.terrain.heightAt(wheelX);
+          rawLen = (groundY - this.wheelRadius - attach.y) / down.y;
+
+          if (rawLen > minLen * .45 && rawLen < maxLen) {
+            len = clamp(rawLen, minLen, maxLen);
+            contact = true;
+          }
+        }
+
+        const x = attach.x + down.x * len;
+        const y = attach.y + down.y * len;
+        return { x, y, len, contact, groundY: this.terrain.heightAt(x) };
+      }
+
+      syncWheelVisuals(rest, minLen, maxLen) {
+        const down = rotatePoint(0, 1, this.angle);
+        for (let i = 0; i < 2; i++) {
+          const attach = this.getPoint(this.wheelLocal[i]);
+          const hit = this.solveWheelContact(attach, down, rest, minLen, maxLen);
+          const groundY = this.terrain.heightAt(hit.x);
+          this.wheels[i].x = hit.x;
+          this.wheels[i].y = Math.min(hit.y, groundY - this.wheelRadius + 1);
+        }
+      }
+
+      update(dt, input, upgrades) {
+        this.wasGrounded = this.lastGrounded;
+        this.throttleCharge = input.gas
+          ? clamp(this.throttleCharge + dt * .42, 0, 1)
+          : Math.max(0, this.throttleCharge - dt * 1.65);
+        const boost = smoothstep(this.throttleCharge);
+        const enginePower = 50000 * this.type.engine * (1 + upgrades.engine * .2);
+        const suspension = 19500 * this.type.suspension * (1 + upgrades.suspension * .22);
+        const damping = 2150 * this.type.damping * (1 + upgrades.suspension * .10);
+        const grip = 1850 * this.type.grip * (1 + upgrades.grip * .22);
+        const rest = this.type.rest;
+        const minLen = this.type.minLen;
+        const maxLen = this.type.maxLen;
+
+        this.vy += 1080 * dt;
+        if (this.grounded && input.gas && this.type.aero > 0) this.vy += Math.min(780, Math.abs(this.vx) * this.type.aero) * dt;
+        this.vx *= Math.pow(input.gas ? .99935 : .998, dt * 60);
+        this.angularVel *= Math.pow(.994, dt * 60);
+        this.grounded = false;
+
+        for (let i = 0; i < 2; i++) {
+          const local = this.wheelLocal[i];
+          const attach = this.getPoint(local);
+          const down = rotatePoint(0, 1, this.angle);
+          const wheel = this.wheels[i];
+          const hit = this.solveWheelContact(attach, down, rest, minLen, maxLen);
+          wheel.x = hit.x;
+          wheel.y = hit.y;
+          wheel.contact = hit.contact;
+          wheel.compression = clamp(rest - hit.len, -28, rest - minLen);
+          wheel.force = 0;
+
+          if (wheel.contact) {
+            this.grounded = true;
+            const normal = this.terrain.normalAt(hit.x);
+            const tangent = this.terrain.tangentAt(hit.x);
+            const rv = this.velocityAt(hit.x, hit.y);
+            const normalVel = rv.x * normal.x + rv.y * normal.y;
+            const springRaw = (rest - hit.len) * suspension - normalVel * damping;
+            const springForce = clamp(springRaw, -9500, 920000);
+            const normalLoad = Math.max(0, springRaw);
+            const effectiveLoad = Math.max(normalLoad, 36000);
+            const slip = rv.x * tangent.x + rv.y * tangent.y;
+            const control = input.gas - input.brake * .78;
+            const lowGear = 1 + clamp(1 - Math.abs(slip) / 320, 0, 1) * 1.35;
+            const turboGear = 1 + boost * 1.85;
+            const highSpeedPush = input.gas ? clamp(1 - Math.abs(this.vx) / (1850 * (1 + this.type.aero * .8)), .18, 1) * enginePower * boost * .62 : 0;
+            const uphillBoost = input.gas ? clamp(-this.terrain.slopeAt(hit.x), 0, 1.25) * enginePower * (.45 + boost * .28) : 0;
+            const drive = control * enginePower * lowGear * turboGear + highSpeedPush + uphillBoost;
+            const friction = clamp(-slip * grip, -effectiveLoad * (1.35 + boost * .5), effectiveLoad * (1.35 + boost * .5));
+            const fx = normal.x * springForce + tangent.x * (drive + friction);
+            const fy = normal.y * springForce + tangent.y * (drive + friction);
+            this.applyForce(fx, fy, hit.x, hit.y, dt);
+            wheel.force = springRaw;
+
+            if (Math.abs(input.gas - input.brake) > .05 && Math.abs(slip) > 12) {
+              this.emitDust(hit.x, hit.groundY, slip, normal);
+            }
+          }
+        }
+
+        if (!this.grounded) {
+          const control = input.gas - input.brake;
+          this.angularVel -= control * (1.65 + boost * .65) * dt;
+          this.airTime += dt;
+        } else if (!this.lastGrounded) {
+          const impact = clamp((this.vy - 260) / 620, 0, 1);
+          const targetAngle = Math.atan(clamp(this.terrain.slopeAt(this.x), -1.25, 1.25));
+          let angleError = targetAngle - this.angle;
+          if (angleError > Math.PI) angleError -= TAU;
+          if (angleError < -Math.PI) angleError += TAU;
+          this.landingEvent = { impact, airTime: this.airTime, angleError: Math.abs(angleError), angularVel: Math.abs(this.angularVel) };
+          if (impact > .12) {
+            this.audio.land(impact);
+            this.particles.burst(this.x, this.y + 42, 14 + Math.floor(impact * 28), 'rgba(182,128,68,.62)', 170 + impact * 220);
+          }
+          this.lastImpact = impact;
+        }
+
+        if (this.grounded) {
+          const targetAngle = Math.atan(clamp(this.terrain.slopeAt(this.x), -1.25, 1.25));
+          let angleError = targetAngle - this.angle;
+          if (angleError > Math.PI) angleError -= TAU;
+          if (angleError < -Math.PI) angleError += TAU;
+          this.angle += clamp(angleError, -1.1, 1.1) * (1 - Math.pow(.035, dt)) * this.type.straighten;
+          this.angularVel += clamp(angleError, -1.1, 1.1) * 18 * this.type.straighten * dt;
+          this.angularVel *= Math.pow(.72, dt * 60);
+        }
+
+        if (input.brake) {
+          const targetAngle = this.grounded ? Math.atan(clamp(this.terrain.slopeAt(this.x), -1.15, 1.15)) : 0;
+          let brakeError = targetAngle - this.angle;
+          if (brakeError > Math.PI) brakeError -= TAU;
+          if (brakeError < -Math.PI) brakeError += TAU;
+          const brakeStraighten = (this.grounded ? 22 : 8) * this.type.straighten;
+          this.angularVel += clamp(brakeError, -1.2, 1.2) * brakeStraighten * dt;
+          this.angularVel *= Math.pow(this.grounded ? .62 : .82, dt * 60);
+        }
+
+        this.x += this.vx * dt;
+        this.y += this.vy * dt;
+        this.angle += this.angularVel * dt;
+        if (this.angle > Math.PI) this.angle -= TAU;
+        if (this.angle < -Math.PI) this.angle += TAU;
+
+        for (const w of this.wheels) {
+          w.angle += (this.vx * dt / this.wheelRadius) + (input.gas - input.brake) * dt * (5 + boost * 8);
+        }
+
+        this.keepBodyAboveGround(dt);
+
+        this.syncWheelVisuals(rest, minLen, maxLen);
+        this.lastGrounded = this.grounded;
+      }
+
+      keepBodyAboveGround(dt) {
+        const checks = this.type.bodyChecks;
+        let lift = 0;
+        let hit = null;
+        for (const local of checks) {
+          const p = this.getPoint(local);
+          const groundY = this.terrain.heightAt(p.x);
+          const pen = p.y - groundY;
+          if (pen > lift) {
+            lift = pen;
+            hit = p;
+          }
+        }
+        if (lift > 0 && hit) {
+          this.y -= lift + 2;
+          this.vy = Math.min(this.vy, -lift * 6);
+          this.angularVel *= .82;
+          this.vx *= .99;
+          const n = this.terrain.normalAt(hit.x);
+          this.applyForce(n.x * lift * 26000, n.y * lift * 26000, hit.x, hit.y, dt);
+        }
+      }
+
+      emitDust(x, y, slip, normal) {
+        if (Math.random() > .55) return;
+        this.particles.emit(x - normal.x * 5, y - 4, {
+          vx: -Math.sign(slip || this.vx || 1) * (35 + Math.random() * 80),
+          vy: -25 - Math.random() * 70,
+          life: .35 + Math.random() * .3,
+          size: 4 + Math.random() * 7,
+          growth: 12,
+          gravity: 120,
+          color: 'rgba(176,125,70,.42)'
+        });
+      }
+
+      draw(ctx) {
+        const bodyGradient = ctx.createLinearGradient(-60, -35, 62, 34);
+        bodyGradient.addColorStop(0, this.paint.top);
+        bodyGradient.addColorStop(.52, this.paint.mid);
+        bodyGradient.addColorStop(1, this.paint.bottom);
+
+        ctx.save();
+        ctx.translate(this.x, this.y);
+        ctx.rotate(this.angle);
+
+        ctx.strokeStyle = 'rgba(34,42,53,.65)';
+        ctx.lineWidth = 5;
+        ctx.lineCap = 'round';
+        for (let i = 0; i < 2; i++) {
+          const local = this.wheelLocal[i];
+          const w = this.wheels[i];
+          ctx.beginPath();
+          ctx.moveTo(local.x, local.y);
+          const rp = rotatePoint(w.x - this.x, w.y - this.y, -this.angle);
+          ctx.lineTo(rp.x, rp.y);
+          ctx.stroke();
+        }
+
+        ctx.fillStyle = 'rgba(0,0,0,.22)';
+        ctx.beginPath();
+        ctx.ellipse(8, this.type.id === 'f1' ? 34 : 44, this.type.id === 'f1' ? 90 : 74, this.type.id === 'f1' ? 12 : 16, 0, 0, TAU);
+        ctx.fill();
+
+        ctx.fillStyle = bodyGradient;
+        ctx.strokeStyle = 'rgba(255,255,255,.5)';
+        ctx.lineWidth = 3;
+        if (this.type.id === 'f1') {
+          ctx.beginPath();
+          ctx.moveTo(-92, 13);
+          ctx.lineTo(-54, -6);
+          ctx.lineTo(8, -12);
+          ctx.quadraticCurveTo(46, -12, 88, 3);
+          ctx.lineTo(102, 13);
+          ctx.lineTo(54, 22);
+          ctx.lineTo(-64, 23);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = bodyGradient;
+          ctx.beginPath();
+          ctx.moveTo(-10, -15);
+          ctx.quadraticCurveTo(25, -29, 58, -12);
+          ctx.lineTo(28, 3);
+          ctx.lineTo(-24, 0);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = 'rgba(181,232,255,.86)';
+          ctx.beginPath();
+          ctx.moveTo(2, -15);
+          ctx.quadraticCurveTo(24, -27, 45, -12);
+          ctx.lineTo(28, -3);
+          ctx.lineTo(-4, -3);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.fillStyle = '#18243a';
+          ctx.beginPath();
+          ctx.arc(16, -13, 8, 0, TAU);
+          ctx.fill();
+          ctx.fillStyle = '#26334b';
+          ctx.fillRect(12, -6, 8, 20);
+
+          ctx.fillStyle = '#202a3a';
+          ctx.fillRect(-105, 7, 34, 8);
+          ctx.fillRect(78, -2, 36, 8);
+          ctx.fillStyle = 'rgba(255,231,115,.95)';
+          ctx.fillRect(89, 3, 9, 5);
+        } else {
+          ctx.beginPath();
+          ctx.moveTo(-66, 18);
+          ctx.quadraticCurveTo(-58, -18, -28, -23);
+          ctx.lineTo(12, -27);
+          ctx.quadraticCurveTo(42, -24, 62, 5);
+          ctx.lineTo(70, 25);
+          ctx.quadraticCurveTo(18, 38, -62, 28);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = 'rgba(181,232,255,.86)';
+          ctx.beginPath();
+          ctx.moveTo(-23, -20);
+          ctx.quadraticCurveTo(2, -45, 32, -18);
+          ctx.lineTo(43, 1);
+          ctx.lineTo(-34, 2);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.fillStyle = '#18243a';
+          ctx.beginPath();
+          ctx.arc(4, -12, 9, 0, TAU);
+          ctx.fill();
+          ctx.fillStyle = '#233552';
+          ctx.fillRect(-2, -4, 7, 26);
+
+          ctx.fillStyle = 'rgba(255,231,115,.95)';
+          ctx.fillRect(54, 4, 10, 7);
+          ctx.fillStyle = 'rgba(130,10,25,.8)';
+          ctx.fillRect(-67, 11, 8, 9);
+        }
+
+        ctx.restore();
+
+        for (const w of this.wheels) {
+          ctx.save();
+          ctx.translate(w.x, w.y);
+          ctx.rotate(w.angle);
+          ctx.fillStyle = '#1d2430';
+          ctx.strokeStyle = 'rgba(255,255,255,.36)';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.arc(0, 0, this.wheelRadius, 0, TAU);
+          ctx.fill();
+          ctx.stroke();
+          ctx.strokeStyle = '#313c4d';
+          ctx.lineWidth = 5;
+          for (let i = 0; i < 6; i++) {
+            ctx.rotate(TAU / 6);
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.lineTo(this.wheelRadius - 5, 0);
+            ctx.stroke();
+          }
+          ctx.fillStyle = '#d5e1ee';
+          ctx.beginPath();
+          ctx.arc(0, 0, 7, 0, TAU);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      headTouchesTerrain() {
+        const head = this.getPoint(this.type.head);
+        return Math.abs(this.angle) > this.type.head.angle && head.y + 5 > this.terrain.heightAt(head.x);
+      }
+    }
+
+    class Game {
+      constructor() {
+        this.dpr = 1;
+        this.width = 1;
+        this.height = 1;
+        this.time = 0;
+        this.state = 'running';
+        this.keys = Object.create(null);
+        this.touchGas = false;
+        this.touchBrake = false;
+        this.terrain = new Terrain();
+        this.audio = new AudioSystem();
+        this.particles = new ParticlePool(520);
+        this.carColors = [
+          { name: 'Red', top: '#ff7a5a', mid: '#e83c55', bottom: '#a8284f' },
+          { name: 'Blue', top: '#64c8ff', mid: '#2778f2', bottom: '#17489d' },
+          { name: 'Green', top: '#7deda5', mid: '#21b46f', bottom: '#12684e' },
+          { name: 'Gold', top: '#ffe37a', mid: '#f4ad2f', bottom: '#b66a19' },
+          { name: 'Violet', top: '#d59cff', mid: '#8c55ee', bottom: '#4e2c9b' },
+          { name: 'Mono', top: '#f3f6fb', mid: '#9aa6b8', bottom: '#39475d' }
+        ];
+        this.vehicleTypes = [
+          {
+            id: 'buggy',
+            name: 'Hill Buggy',
+            desc: 'Balanced and forgiving',
+            wheelRadius: 23,
+            mass: 125,
+            inertia: 260000,
+            wheelLocal: [{ x: -48, y: 25 }, { x: 50, y: 25 }],
+            spawnOffset: 98,
+            rest: 46,
+            minLen: 20,
+            maxLen: 86,
+            engine: 1,
+            grip: 1,
+            suspension: 1,
+            damping: 1,
+            aero: 0,
+            straighten: 1,
+            bodyChecks: [{ x: -58, y: 26 }, { x: -20, y: 40 }, { x: 20, y: 42 }, { x: 62, y: 28 }],
+            head: { x: 4, y: -10, angle: 2.75 }
+          },
+          {
+            id: 'f1',
+            name: 'Formula 1',
+            desc: 'Fast, low, high grip',
+            wheelRadius: 20,
+            mass: 108,
+            inertia: 390000,
+            wheelLocal: [{ x: -76, y: 19 }, { x: 78, y: 19 }],
+            spawnOffset: 86,
+            rest: 34,
+            minLen: 14,
+            maxLen: 58,
+            engine: 1.85,
+            grip: 1.85,
+            suspension: .9,
+            damping: 1.25,
+            aero: .48,
+            straighten: 1.32,
+            bodyChecks: [{ x: -94, y: 18 }, { x: -42, y: 24 }, { x: 28, y: 24 }, { x: 102, y: 14 }],
+            head: { x: 16, y: -12, angle: 2.65 }
+          }
+        ];
+        this.colorIndex = clamp(safeParse('summitRush.colorIndex', 0), 0, this.carColors.length - 1);
+        this.vehicleIndex = clamp(safeParse('summitRush.vehicleIndex', 0), 0, this.vehicleTypes.length - 1);
+        this.vehicle = new Vehicle(this.terrain, this.particles, this.audio);
+        this.vehicle.setType(this.vehicleTypes[this.vehicleIndex]);
+        this.vehicle.setPaint(this.carColors[this.colorIndex]);
+        this.pickups = new PickupManager(this.terrain, this.particles, this.audio);
+        this.camera = { x: this.vehicle.x, y: this.vehicle.y, zoom: 1, shake: 0, shakeX: 0, shakeY: 0 };
+        this.floaters = [];
+        this.clouds = this.createClouds();
+        this.wallet = safeParse('summitRush.wallet', 0);
+        this.best = safeParse('summitRush.best', 0);
+        this.upgrades = Object.assign({ engine: 0, fuel: 0, suspension: 0, grip: 0 }, safeParse('summitRush.upgrades', {}));
+        this.runCoins = 0;
+        this.distance = 0;
+        this.stage = 1;
+        this.nextFinish = 300;
+        this.maxFuel = this.computeMaxFuel();
+        this.fuel = this.maxFuel;
+        this.lastFrame = performance.now();
+        this.lastX = this.vehicle.x;
+        this.flipTracker = 0;
+        this.bindUI();
+        this.resize();
+        window.addEventListener('resize', () => this.resize());
+        requestAnimationFrame(t => this.loop(t));
+      }
+
+      computeMaxFuel() {
+        return 100 + this.upgrades.fuel * 24;
+      }
+
+      createClouds() {
+        const list = [];
+        for (let i = 0; i < 28; i++) {
+          list.push({
+            x: i * 360 + hash(i) * 220,
+            y: 70 + hash(i + 50) * 170,
+            s: .65 + hash(i + 100) * 1.15,
+            speed: 6 + hash(i + 140) * 10
+          });
+        }
+        return list;
+      }
+
+      bindUI() {
+        this.el = {
+          fuelFill: document.getElementById('fuelFill'),
+          fuelText: document.getElementById('fuelText'),
+          distanceText: document.getElementById('distanceText'),
+          speedText: document.getElementById('speedText'),
+          coinText: document.getElementById('coinText'),
+          gameOver: document.getElementById('gameOver'),
+          gameOverReason: document.getElementById('gameOverReason'),
+          finalDistance: document.getElementById('finalDistance'),
+          finalCoins: document.getElementById('finalCoins'),
+          bestDistance: document.getElementById('bestDistance'),
+          pauseOverlay: document.getElementById('pauseOverlay'),
+          shopOverlay: document.getElementById('shopOverlay'),
+          shopGrid: document.getElementById('shopGrid'),
+          walletText: document.getElementById('walletText'),
+          toastStack: document.getElementById('toastStack'),
+          gasTouch: document.getElementById('gasTouch'),
+          brakeTouch: document.getElementById('brakeTouch')
+        };
+
+        window.addEventListener('keydown', e => {
+          this.audio.unlock();
+          const key = e.key.toLowerCase();
+          if (['arrowright', 'arrowleft', ' ', 'a', 'd', 'p', 'escape'].includes(key)) e.preventDefault();
+          if (key === 'p' || key === 'escape') this.togglePause();
+          this.keys[key] = true;
+        }, { passive: false });
+
+        window.addEventListener('keyup', e => {
+          this.keys[e.key.toLowerCase()] = false;
+        });
+
+        const click = fn => e => {
+          e.preventDefault();
+          this.audio.unlock();
+          this.audio.click();
+          fn();
+        };
+
+        document.getElementById('pauseBtn').addEventListener('click', click(() => this.togglePause()));
+        document.getElementById('shopBtn').addEventListener('click', click(() => this.openShop()));
+        document.getElementById('restartBtn').addEventListener('click', click(() => this.restart()));
+        document.getElementById('overShopBtn').addEventListener('click', click(() => this.openShop()));
+        document.getElementById('resumeBtn').addEventListener('click', click(() => this.togglePause(false)));
+        document.getElementById('pauseShopBtn').addEventListener('click', click(() => this.openShop()));
+        document.getElementById('pauseRestartBtn').addEventListener('click', click(() => this.restart()));
+        document.getElementById('closeShopBtn').addEventListener('click', click(() => this.closeShop()));
+
+        const bindPedal = (el, prop) => {
+          const on = e => {
+            e.preventDefault();
+            this.audio.unlock();
+            this[prop] = true;
+            el.classList.add('active');
+          };
+          const off = e => {
+            if (e) e.preventDefault();
+            this[prop] = false;
+            el.classList.remove('active');
+          };
+          el.addEventListener('pointerdown', on);
+          el.addEventListener('pointerup', off);
+          el.addEventListener('pointercancel', off);
+          el.addEventListener('pointerleave', off);
+        };
+        bindPedal(this.el.gasTouch, 'touchGas');
+        bindPedal(this.el.brakeTouch, 'touchBrake');
+      }
+
+      resize() {
+        this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+        this.width = Math.floor(window.innerWidth);
+        this.height = Math.floor(window.innerHeight);
+        canvas.width = Math.floor(this.width * this.dpr);
+        canvas.height = Math.floor(this.height * this.dpr);
+        ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      }
+
+      input() {
+        const gas = this.keys.arrowright || this.keys.d || this.touchGas;
+        const brake = this.keys.arrowleft || this.keys.a || this.touchBrake;
+        return {
+          gas: gas && this.fuel > 0 ? 1 : 0,
+          brake: brake ? 1 : 0
+        };
+      }
+
+      restart() {
+        this.vehicle.reset();
+        this.pickups.reset();
+        this.particles.items.length = 0;
+        this.floaters.length = 0;
+        this.maxFuel = this.computeMaxFuel();
+        this.fuel = this.maxFuel;
+        this.runCoins = 0;
+        this.distance = 0;
+        this.stage = 1;
+        this.nextFinish = 300;
+        this.lastX = this.vehicle.x;
+        this.flipTracker = this.vehicle.angle;
+        this.camera.x = this.vehicle.x;
+        this.camera.y = this.vehicle.y - 60;
+        this.camera.zoom = 1;
+        this.camera.shake = 0;
+        this.state = 'running';
+        this.el.gameOver.classList.remove('show');
+        this.el.pauseOverlay.classList.remove('show');
+        this.el.shopOverlay.classList.remove('show');
+      }
+
+      togglePause(force) {
+        if (this.state === 'gameover' || this.state === 'shop') return;
+        const shouldPause = typeof force === 'boolean' ? force : this.state === 'running';
+        this.state = shouldPause ? 'paused' : 'running';
+        this.el.pauseOverlay.classList.toggle('show', shouldPause);
+      }
+
+      openShop() {
+        this.previousState = this.state === 'shop' ? (this.previousState || 'running') : this.state;
+        this.state = 'shop';
+        this.renderShop();
+        this.el.pauseOverlay.classList.remove('show');
+        this.el.shopOverlay.classList.add('show');
+      }
+
+      closeShop() {
+        this.el.shopOverlay.classList.remove('show');
+        if (this.previousState === 'gameover') {
+          this.state = 'gameover';
+          this.el.gameOver.classList.add('show');
+        } else {
+          this.state = this.previousState === 'paused' ? 'paused' : 'running';
+          this.el.pauseOverlay.classList.toggle('show', this.state === 'paused');
+        }
+      }
+
+      upgradeCost(key) {
+        const bases = { engine: 24, fuel: 20, suspension: 22, grip: 26 };
+        const level = this.upgrades[key] || 0;
+        return Math.round(bases[key] * Math.pow(1.62, level) + level * 9);
+      }
+
+      buyUpgrade(key) {
+        const cost = this.upgradeCost(key);
+        if (this.wallet < cost) {
+          this.toast('Need more coins');
+          return;
+        }
+        this.wallet -= cost;
+        this.upgrades[key] = (this.upgrades[key] || 0) + 1;
+        safeSet('summitRush.wallet', this.wallet);
+        safeSet('summitRush.upgrades', this.upgrades);
+        this.maxFuel = this.computeMaxFuel();
+        this.fuel = Math.min(this.maxFuel, this.fuel + 16);
+        this.audio.click();
+        this.renderShop();
+      }
+
+      renderShop() {
+        const defs = [
+          ['engine', 'Engine Power', 'Stronger acceleration and hill pull'],
+          ['fuel', 'Fuel Capacity', 'Longer runs before empty'],
+          ['suspension', 'Suspension', 'Softer landings and more control'],
+          ['grip', 'Tire Grip', 'Better traction on steep slopes']
+        ];
+        this.el.walletText.textContent = this.wallet;
+        this.el.shopGrid.innerHTML = '';
+        const vehicleWrap = document.createElement('div');
+        vehicleWrap.className = 'color-row';
+        vehicleWrap.innerHTML = '<div><strong>Vehicle</strong><span>Choose your driving style</span></div>';
+        const vehicleChoices = document.createElement('div');
+        vehicleChoices.className = 'choice-grid';
+        this.vehicleTypes.forEach((type, index) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'vehicle-choice' + (index === this.vehicleIndex ? ' selected' : '');
+          btn.innerHTML = '<strong>' + type.name + '</strong><span>' + type.desc + '</span>';
+          btn.addEventListener('click', () => this.setVehicle(index));
+          vehicleChoices.appendChild(btn);
+        });
+        vehicleWrap.appendChild(vehicleChoices);
+        this.el.shopGrid.appendChild(vehicleWrap);
+        const colorWrap = document.createElement('div');
+        colorWrap.className = 'color-row';
+        colorWrap.innerHTML = '<div><strong>Car Color</strong><span>Choose your body paint</span></div>';
+        const swatches = document.createElement('div');
+        swatches.className = 'color-swatches';
+        this.carColors.forEach((paint, index) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'swatch' + (index === this.colorIndex ? ' selected' : '');
+          btn.title = paint.name;
+          btn.style.background = 'linear-gradient(145deg,' + paint.top + ',' + paint.mid + ' 52%,' + paint.bottom + ')';
+          btn.addEventListener('click', () => this.setCarColor(index));
+          swatches.appendChild(btn);
+        });
+        colorWrap.appendChild(swatches);
+        this.el.shopGrid.appendChild(colorWrap);
+        for (const [key, title, desc] of defs) {
+          const row = document.createElement('div');
+          row.className = 'upgrade';
+          const cost = this.upgradeCost(key);
+          row.innerHTML = '<div><strong>' + title + ' Lv. ' + (this.upgrades[key] || 0) + '</strong><span>' + desc + '</span></div>';
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.textContent = cost + ' coins';
+          btn.disabled = this.wallet < cost;
+          btn.addEventListener('click', () => this.buyUpgrade(key));
+          row.appendChild(btn);
+          this.el.shopGrid.appendChild(row);
+        }
+      }
+
+      setCarColor(index) {
+        this.colorIndex = index;
+        this.vehicle.setPaint(this.carColors[this.colorIndex]);
+        safeSet('summitRush.colorIndex', this.colorIndex);
+        this.renderShop();
+      }
+
+      setVehicle(index) {
+        if (index === this.vehicleIndex) return;
+        this.vehicleIndex = index;
+        safeSet('summitRush.vehicleIndex', this.vehicleIndex);
+        this.vehicle.setType(this.vehicleTypes[this.vehicleIndex]);
+        this.vehicle.setPaint(this.carColors[this.colorIndex]);
+        this.restart();
+        this.state = 'shop';
+        this.el.shopOverlay.classList.add('show');
+        this.toast(this.vehicleTypes[this.vehicleIndex].name + ' selected');
+        this.renderShop();
+      }
+
+      addCoins(count, x, y) {
+        this.runCoins += count;
+        this.wallet += count;
+        safeSet('summitRush.wallet', this.wallet);
+        this.floatText('+' + count, x, y - 26, '#ffd75d');
+      }
+
+      floatText(text, x, y, color) {
+        this.floaters.push({ text, x, y, vy: -42, life: 1, maxLife: 1, color });
+      }
+
+      toast(text) {
+        const el = document.createElement('div');
+        el.className = 'toast';
+        el.textContent = text;
+        this.el.toastStack.appendChild(el);
+        setTimeout(() => el.remove(), 1500);
+      }
+
+      gameOver(reason) {
+        if (this.state === 'gameover') return;
+        this.state = 'gameover';
+        this.audio.crash();
+        this.camera.shake = Math.max(this.camera.shake, 18);
+        this.best = Math.max(this.best, Math.floor(this.distance));
+        safeSet('summitRush.best', this.best);
+        this.el.gameOverReason.textContent = reason;
+        this.el.finalDistance.textContent = Math.floor(this.distance) + ' m';
+        this.el.finalCoins.textContent = this.runCoins;
+        this.el.bestDistance.textContent = Math.floor(this.best) + ' m';
+        this.el.gameOver.classList.add('show');
+      }
+
+      update(dt) {
+        this.time += dt;
+        const input = this.input();
+        const speed = Math.abs(this.vehicle.vx);
+        this.audio.updateEngine(input.gas - input.brake, speed, this.state === 'running');
+
+        if (this.state === 'running') {
+          this.vehicle.update(dt, input, this.upgrades);
+          this.pickups.generateAhead(this.vehicle.x);
+          this.pickups.update(dt, this.vehicle, this);
+          this.distance = Math.max(this.distance, (this.vehicle.x - 100) / 10);
+          this.checkFinishLine();
+          this.checkCleanLanding();
+
+          const moving = Math.abs(this.vehicle.vx) > 18 || input.gas || input.brake;
+          if (moving) {
+            this.fuel -= dt * (.75 + input.gas * 1.15 + Math.abs(this.vehicle.vx) / 900);
+            this.fuel = Math.max(0, this.fuel);
+          }
+
+          if (input.gas && Math.random() < .75 + this.vehicle.throttleCharge * .45) {
+            const tail = this.vehicle.getPoint({ x: -72, y: 12 });
+            this.particles.emit(tail.x, tail.y, {
+              vx: -80 - Math.random() * (80 + this.vehicle.throttleCharge * 150) - this.vehicle.vx * .08,
+              vy: -20 + Math.random() * 32 - this.vehicle.throttleCharge * 18,
+              life: .22 + Math.random() * .24,
+              size: 3 + Math.random() * (5 + this.vehicle.throttleCharge * 5),
+              growth: 18 + this.vehicle.throttleCharge * 24,
+              color: this.vehicle.throttleCharge > .68 ? 'rgba(255,180,78,.42)' : 'rgba(80,92,112,.32)'
+            });
+          }
+
+          this.handleAirBonuses();
+          if (this.vehicle.headTouchesTerrain()) this.gameOver('Driver hit the ground.');
+          if (this.fuel <= 0) this.gameOver('Out of fuel.');
+          if (this.vehicle.y > this.terrain.heightAt(this.vehicle.x) + 900) this.gameOver('Lost below the track.');
+        }
+
+        this.updateFloaters(dt);
+        this.particles.update(dt);
+        this.updateCamera(dt);
+        this.updateHUD();
+      }
+
+      checkFinishLine() {
+        if (this.distance < this.nextFinish) return;
+        const bonus = 10 + this.stage * 4;
+        this.runCoins += bonus;
+        this.wallet += bonus;
+        safeSet('summitRush.wallet', this.wallet);
+        const x = 100 + this.nextFinish * 10;
+        const y = this.terrain.heightAt(x) - 105;
+        this.floatText('Finish ' + this.stage + ' +' + bonus, x, y, '#ffffff');
+        this.toast('Stage ' + this.stage + ' complete');
+        this.particles.burst(x, y + 20, 34, 'rgba(255,255,255,.9)', 190);
+        this.audio.coin();
+        this.stage += 1;
+        this.nextFinish += 300 + this.stage * 80;
+      }
+
+      checkCleanLanding() {
+        const event = this.vehicle.landingEvent;
+        if (!event) return;
+        this.vehicle.landingEvent = null;
+        if (event.airTime < .55 || event.impact > .36 || event.angleError > .28 || event.angularVel > 1.25) return;
+        const bonus = event.impact < .16 ? 6 : 3;
+        this.runCoins += bonus;
+        this.wallet += bonus;
+        safeSet('summitRush.wallet', this.wallet);
+        this.floatText((bonus > 3 ? 'Perfect landing' : 'Clean landing') + ' +' + bonus, this.vehicle.x, this.vehicle.y - 105, '#b9f7ff');
+        this.particles.burst(this.vehicle.x, this.vehicle.y + 38, 18, 'rgba(185,247,255,.85)', 120);
+        this.audio.coin();
+      }
+
+      handleAirBonuses() {
+        const car = this.vehicle;
+        if (!car.grounded && car.wasGrounded) {
+          car.airAngleStart = car.angle;
+          this.flipTracker = car.angle;
+        }
+        if (car.grounded && !car.wasGrounded) {
+          const airtime = car.airTime;
+          const turns = Math.round((car.angle - car.airAngleStart) / TAU);
+          if (airtime > .9) {
+            const bonus = Math.floor(airtime * 2);
+            if (bonus > 0) {
+              this.addCoins(bonus, car.x, car.y - 70);
+              this.floatText('Airtime +' + bonus, car.x, car.y - 96, '#b9f7ff');
+            }
+          }
+          if (Math.abs(turns) >= 1) {
+            const bonus = Math.abs(turns) * 12;
+            this.runCoins += bonus;
+            this.wallet += bonus;
+            safeSet('summitRush.wallet', this.wallet);
+            this.floatText((turns < 0 ? 'Backflip' : 'Frontflip') + ' +' + bonus, car.x, car.y - 125, '#ffd75d');
+            this.audio.coin();
+          }
+          car.airTime = 0;
+        }
+      }
+
+      updateFloaters(dt) {
+        for (let i = this.floaters.length - 1; i >= 0; i--) {
+          const f = this.floaters[i];
+          f.life -= dt;
+          f.y += f.vy * dt;
+          if (f.life <= 0) this.floaters.splice(i, 1);
+        }
+      }
+
+      updateCamera(dt) {
+        const v = this.vehicle;
+        const speed = clamp(Math.abs(v.vx), 0, 950);
+        const targetZoom = clamp(1.05 - speed / 2100, .78, 1.05);
+        const targetX = v.x + clamp(v.vx * .16, -90, 190);
+        const targetY = v.y - 70 - speed * .025;
+        const t = 1 - Math.pow(.001, dt);
+        this.camera.x = lerp(this.camera.x, targetX, t * .62);
+        this.camera.y = lerp(this.camera.y, targetY, t * .55);
+        this.camera.zoom = lerp(this.camera.zoom, targetZoom, t * .4);
+        if (v.lastImpact > .18) {
+          this.camera.shake = Math.max(this.camera.shake, v.lastImpact * 16);
+          v.lastImpact = 0;
+        }
+        this.camera.shake = Math.max(0, this.camera.shake - dt * 34);
+        if (this.camera.shake > 0) {
+          const mag = this.camera.shake;
+          this.camera.shakeX = (Math.random() - .5) * mag;
+          this.camera.shakeY = (Math.random() - .5) * mag;
+        } else {
+          this.camera.shakeX = 0;
+          this.camera.shakeY = 0;
+        }
+      }
+
+      updateHUD() {
+        const fuelPct = clamp(this.fuel / this.maxFuel, 0, 1);
+        this.el.fuelFill.style.width = (fuelPct * 100).toFixed(1) + '%';
+        this.el.fuelFill.style.filter = fuelPct < .22 ? 'saturate(1.3) brightness(1.05)' : 'none';
+        this.el.fuelText.textContent = Math.ceil(fuelPct * 100) + '%';
+        this.el.distanceText.textContent = Math.floor(this.distance) + ' m';
+        this.el.speedText.textContent = Math.round(Math.abs(this.vehicle.vx) * .13) + ' km/h';
+        this.el.coinText.textContent = this.wallet;
+      }
+
+      loop(now) {
+        const dt = Math.min(.033, Math.max(.001, (now - this.lastFrame) / 1000));
+        this.lastFrame = now;
+        this.update(dt);
+        this.draw();
+        requestAnimationFrame(t => this.loop(t));
+      }
+
+      worldTransform() {
+        ctx.translate(this.width / 2 + this.camera.shakeX, this.height / 2 + this.camera.shakeY);
+        ctx.scale(this.camera.zoom, this.camera.zoom);
+        ctx.translate(-this.camera.x, -this.camera.y);
+      }
+
+      draw() {
+        ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+        ctx.clearRect(0, 0, this.width, this.height);
+        this.drawSky();
+        this.drawParallax();
+        ctx.save();
+        this.worldTransform();
+        this.drawTerrain();
+        this.drawFinishLine();
+        this.pickups.draw(ctx, this.time);
+        this.particles.draw(ctx);
+        this.vehicle.draw(ctx);
+        this.drawFloaters();
+        ctx.restore();
+        this.drawVignette();
+      }
+
+      drawSky() {
+        const phase = (Math.sin(this.time * .035 + this.distance * .002) + 1) * .5;
+        const top = mixColor([94, 178, 255], [31, 44, 91], phase);
+        const bottom = mixColor([190, 235, 255], [255, 145, 104], phase * .65);
+        const g = ctx.createLinearGradient(0, 0, 0, this.height);
+        g.addColorStop(0, rgb(top));
+        g.addColorStop(.65, rgb(bottom));
+        g.addColorStop(1, '#eaf8ff');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, this.width, this.height);
+
+        const sunX = this.width * (.72 - phase * .38);
+        const sunY = this.height * (.17 + phase * .09);
+        const rg = ctx.createRadialGradient(sunX, sunY, 10, sunX, sunY, 145);
+        rg.addColorStop(0, 'rgba(255,244,176,.85)');
+        rg.addColorStop(1, 'rgba(255,244,176,0)');
+        ctx.fillStyle = rg;
+        ctx.fillRect(0, 0, this.width, this.height);
+      }
+
+      drawParallax() {
+        this.drawMountains(.13, this.height * .62, 155, 'rgba(50,84,126,.34)');
+        this.drawMountains(.24, this.height * .70, 118, 'rgba(56,103,114,.42)');
+
+        for (const cloud of this.clouds) {
+          const parX = ((cloud.x - this.camera.x * .08 + this.time * cloud.speed) % (this.width + 420)) - 210;
+          this.drawCloud(parX, cloud.y, cloud.s);
+        }
+      }
+
+      drawMountains(parallax, base, height, color) {
+        const start = -200;
+        const span = this.width + 400;
+        const offset = -((this.camera.x * parallax) % 520);
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(start, this.height);
+        ctx.lineTo(start, base);
+        for (let x = start; x <= start + span + 520; x += 90) {
+          const wx = x - offset;
+          const y = base - height * (.35 + noise1((wx + this.camera.x * .002) / 240) * .75);
+          ctx.lineTo(x + offset, y);
+        }
+        ctx.lineTo(start + span + 520, this.height);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      drawCloud(x, y, s) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(s, s);
+        ctx.fillStyle = 'rgba(255,255,255,.56)';
+        ctx.beginPath();
+        ctx.arc(-38, 12, 22, 0, TAU);
+        ctx.arc(-16, 2, 29, 0, TAU);
+        ctx.arc(18, 8, 24, 0, TAU);
+        ctx.arc(42, 15, 17, 0, TAU);
+        ctx.rect(-45, 10, 92, 24);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      drawTerrain() {
+        const viewW = this.width / this.camera.zoom;
+        const startX = this.camera.x - viewW * .7 - 160;
+        const endX = this.camera.x + viewW * .75 + 260;
+        const step = 18;
+
+        ctx.save();
+        ctx.shadowColor = 'rgba(55,45,31,.18)';
+        ctx.shadowBlur = 18;
+        ctx.shadowOffsetY = -3;
+
+        ctx.beginPath();
+        ctx.moveTo(startX, this.height / this.camera.zoom + this.camera.y + 500);
+        for (let x = startX; x <= endX; x += step) ctx.lineTo(x, this.terrain.heightAt(x));
+        ctx.lineTo(endX, this.height / this.camera.zoom + this.camera.y + 500);
+        ctx.closePath();
+        const dirt = ctx.createLinearGradient(0, this.camera.y - 220, 0, this.camera.y + 620);
+        dirt.addColorStop(0, '#67b85b');
+        dirt.addColorStop(.08, '#3d914e');
+        dirt.addColorStop(.10, '#9b6a3f');
+        dirt.addColorStop(1, '#5a3522');
+        ctx.fillStyle = dirt;
+        ctx.fill();
+        ctx.restore();
+
+        ctx.strokeStyle = '#8ee06a';
+        ctx.lineWidth = 7;
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        for (let x = startX; x <= endX; x += step) {
+          const y = this.terrain.heightAt(x);
+          if (x === startX) ctx.moveTo(x, y - 2);
+          else ctx.lineTo(x, y - 2);
+        }
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(61,52,36,.24)';
+        ctx.lineWidth = 2;
+        for (let layer = 1; layer <= 4; layer++) {
+          ctx.beginPath();
+          for (let x = startX; x <= endX; x += step * 1.35) {
+            const y = this.terrain.heightAt(x) + layer * 36 + Math.sin(x * .02 + layer) * 7;
+            if (x === startX) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+        }
+      }
+
+      drawFinishLine() {
+        const x = 100 + this.nextFinish * 10;
+        const groundY = this.terrain.heightAt(x);
+        const poleH = 150;
+        ctx.save();
+        ctx.translate(x, groundY);
+        ctx.lineWidth = 6;
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = 'rgba(35,43,55,.72)';
+        ctx.beginPath();
+        ctx.moveTo(0, 6);
+        ctx.lineTo(0, -poleH);
+        ctx.stroke();
+
+        const flagW = 74;
+        const flagH = 44;
+        ctx.shadowColor = 'rgba(0,0,0,.24)';
+        ctx.shadowBlur = 12;
+        ctx.fillStyle = 'rgba(255,255,255,.96)';
+        ctx.strokeStyle = 'rgba(35,43,55,.28)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, -poleH + 6);
+        ctx.quadraticCurveTo(flagW * .46, -poleH - 10 + Math.sin(this.time * 5) * 3, flagW, -poleH + 6);
+        ctx.lineTo(flagW, -poleH + flagH);
+        ctx.quadraticCurveTo(flagW * .48, -poleH + flagH - 10 + Math.sin(this.time * 5 + 1.2) * 3, 0, -poleH + flagH);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.shadowBlur = 0;
+        for (let row = 0; row < 3; row++) {
+          for (let col = 0; col < 5; col++) {
+            if ((row + col) % 2 === 0) {
+              ctx.fillStyle = '#202a3a';
+              ctx.fillRect(8 + col * 12, -poleH + 12 + row * 10, 12, 10);
+            }
+          }
+        }
+        ctx.font = '900 15px Inter, system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = 'rgba(24,31,44,.35)';
+        ctx.fillStyle = '#fff';
+        ctx.strokeText('Stage ' + this.stage, 36, -poleH - 22);
+        ctx.fillText('Stage ' + this.stage, 36, -poleH - 22);
+        ctx.restore();
+      }
+
+      drawFloaters() {
+        ctx.font = '900 18px Inter, system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        for (const f of this.floaters) {
+          const alpha = clamp(f.life / f.maxLife, 0, 1);
+          ctx.globalAlpha = alpha;
+          ctx.lineWidth = 5;
+          ctx.strokeStyle = 'rgba(24,31,44,.35)';
+          ctx.strokeText(f.text, f.x, f.y);
+          ctx.fillStyle = f.color;
+          ctx.fillText(f.text, f.x, f.y);
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      drawVignette() {
+        const g = ctx.createRadialGradient(this.width / 2, this.height / 2, this.height * .25, this.width / 2, this.height / 2, this.height * .75);
+        g.addColorStop(0, 'rgba(0,0,0,0)');
+        g.addColorStop(1, 'rgba(17,31,54,.18)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, this.width, this.height);
+      }
+    }
+
+    function roundRect(ctx, x, y, w, h, r) {
+      const rr = Math.min(r, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + rr, y);
+      ctx.lineTo(x + w - rr, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + rr);
+      ctx.lineTo(x + w, y + h - rr);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - rr, y + h);
+      ctx.lineTo(x + rr, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - rr);
+      ctx.lineTo(x, y + rr);
+      ctx.quadraticCurveTo(x, y, x + rr, y);
+      ctx.closePath();
+    }
+
+    function mixColor(a, b, t) {
+      return [
+        Math.round(lerp(a[0], b[0], t)),
+        Math.round(lerp(a[1], b[1], t)),
+        Math.round(lerp(a[2], b[2], t))
+      ];
+    }
+
+    function rgb(c) {
+      return 'rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ')';
+    }
+
+    window.addEventListener('pointerdown', () => game.audio.unlock(), { once: false });
+    const game = new Game();
+  </script>
+</body>
+</html>
